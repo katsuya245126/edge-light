@@ -4,16 +4,17 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Pill } from '../types'
 
 // Edge lighting on the message box: a thin glowing strip along its top edge,
-// in the pane of the session that needs you. T3 Code's states and colors.
+// in the pane of the session that needs you: amber while it waits on you,
+// green when a turn is done.
 // Nothing while working.
-const VERSION = 'v1.6'
+const VERSION = 'v1.7'
 
 const pill = atom({ plugin: 'edge-light', key: 'pill' } as const, null)
 
-// T3 Code's colors: amber-500, indigo-500, emerald-500.
+// amber-500 and emerald-500. One color for any wait: a permission prompt and a
+// question both mean the session is stuck until you act.
 const LOOK: Record<Pill, { color: string; label: string }> = {
-  approval: { color: '#f59e0b', label: 'Pending approval' },
-  input: { color: '#6366f1', label: 'Awaiting input' },
+  needs: { color: '#f59e0b', label: 'Needs you' },
   completed: { color: '#10b981', label: 'Completed' },
 }
 
@@ -21,7 +22,7 @@ const LOOK: Record<Pill, { color: string; label: string }> = {
 // soft glow around it. The app draws it as a still image, so the mod does the
 // breathing itself: a timer steps through brightness levels and each step
 // redraws the strip. One breath is 3 s (30 steps of 100 ms), far under any
-// flashing limit. All three states breathe the same way.
+// flashing limit. Both states breathe the same way.
 const HEIGHT = 6
 const STEP_MS = 100
 const STEPS = 30
@@ -57,10 +58,9 @@ function strip(color: string, level: number): string {
   )
 }
 
-// Built once: every step for each state; all three breathe.
+// Built once: every step for each state.
 const FRAMES: Record<Pill, string[]> = {
-  approval: LEVELS.map(level => strip(LOOK.approval.color, level)),
-  input: LEVELS.map(level => strip(LOOK.input.color, level)),
+  needs: LEVELS.map(level => strip(LOOK.needs.color, level)),
   completed: LEVELS.map(level => strip(LOOK.completed.color, level)),
 }
 
@@ -88,7 +88,10 @@ let isDebug = false
 let isHeld = false
 let ticks = 0
 
-const isPill = (name: string): name is Pill => name in LOOK
+const isPill = (name: unknown): name is Pill => typeof name === 'string' && name in LOOK
+
+// Command words: needs, plus the old approval and input, which mean the same.
+const WORDS: Record<string, Pill> = { needs: 'needs', approval: 'needs', input: 'needs', completed: 'completed' }
 
 async function show($: EngineInterface, next_: Pill | null) {
   await update($, pill, () => next_)
@@ -121,13 +124,14 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'edge-light',
-      description: 'Show the edge-light strip: approval, input, completed, off or status; add debug for a step counter',
+      description: 'Show the edge-light strip: needs, completed, off or status; add debug for a step counter',
     })
 
     // A reload stops the breathing timer but keeps the strip: start it again.
-    const current = await read($, pill)
+    // A state an older version stored (approval, input) becomes needs.
+    const current: unknown = await read($, pill)
     if (current !== null) {
-      await show($, current)
+      await show($, isPill(current) ? current : 'needs')
     }
 
     return next(e)
@@ -139,8 +143,8 @@ export const register: Register = on => {
     if (words[0] === 'status') {
       return { text: `edge-light ${VERSION}: pill=${await read($, pill)} phase=${await read($, phase)} ticks=${ticks} timer=${breathing !== null ? 'running' : 'stopped'} held=${isHeld}` }
     }
-    const word = words.find(w => w !== 'debug') ?? 'approval'
-    const target: Pill | null = word === 'off' ? null : isPill(word) ? word : 'approval'
+    const word = words.find(w => w !== 'debug') ?? 'needs'
+    const target: Pill | null = word === 'off' ? null : (WORDS[word] ?? 'needs')
     isHeld = target !== null
     await show($, target)
 
@@ -155,7 +159,8 @@ export const register: Register = on => {
     }
 
     if (e.status === 'waiting') {
-      await show($, e.waitingFor === 'permission prompt' ? 'approval' : 'input')
+      // A permission prompt, a question, a plan to approve: all the same wait.
+      await show($, 'needs')
     } else if (e.status === 'busy') {
       await show($, null)
     } else if (wasBusy && didTurn) {
@@ -169,7 +174,7 @@ export const register: Register = on => {
   })
 
   // Typing in the message box means you've seen a finished session: green goes.
-  // Amber and indigo stay until they're answered. prompt.edit is a key or a
+  // Amber stays until it's answered. prompt.edit is a key or a
   // paste; prompt.change covers the rest (history, a fill).
   on('prompt.edit', async ($, e, next) => {
     if ((await read($, pill)) === 'completed') {
@@ -218,7 +223,7 @@ export const register: Register = on => {
     return (
       <Box position="absolute" anchor="above" bottom={0} right={0} width={e.props.floatColumns} height={STRIP_ROWS} flexDirection="row">
         {SEGMENT_PEAKS.map((peak, i) => (
-          <Box key={`s${i}`} flexGrow={1} height={STRIP_ROWS} backgroundColor={withAlpha(LOOK[current].color, peak * level)} />
+          <Box key={`s${i}`} flexGrow={1} height={STRIP_ROWS} backgroundColor={withAlpha(LOOK[isPill(current) ? current : 'needs'].color, peak * level)} />
         ))}
       </Box>
     )
@@ -231,7 +236,7 @@ export const register: Register = on => {
       return next(e)
     }
 
-    const { color, label } = LOOK[current]
+    const { color, label } = LOOK[isPill(current) ? current : 'needs']
     const elements = $.ui.resolve(e)
 
     // The desktop and mobile apps draw the light strip; the terminal has no
@@ -239,7 +244,7 @@ export const register: Register = on => {
     if ('Svg' in elements && e.surface !== 'terminal') {
       const { Svg } = elements
 
-      const frames = FRAMES[current]
+      const frames = FRAMES[isPill(current) ? current : 'needs']
       const step = (await read($, phase)) % frames.length
 
       if (isDebug) {

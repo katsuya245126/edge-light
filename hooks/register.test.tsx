@@ -14,12 +14,12 @@ const BAND = {
 
 async function label($: any) {
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  const row = await ui.find({ type: 'Text', text: /Pending approval|Awaiting input|Completed/ })
+  const row = await ui.find({ type: 'Text', text: /Needs you|Completed/ })
   await ui.unmount()
   return row?.text?.replace(/^● /, '') ?? null
 }
 
-test('shows the right label for each state, and clears', async ($, on) => {
+test('any wait shows Needs you, a finished turn shows Completed', async ($, on) => {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
@@ -34,10 +34,10 @@ test('shows the right label for each state, and clears', async ($, on) => {
   expect(await label($)).toBe(null)
 
   await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
-  expect(await label($)).toBe('Pending approval')
+  expect(await label($)).toBe('Needs you')
 
   await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
-  expect(await label($)).toBe('Awaiting input')
+  expect(await label($)).toBe('Needs you')
 
   await $.session.state({ status: 'busy' })
   expect(await label($)).toBe(null)
@@ -60,9 +60,9 @@ test('the test command shows and clears the bar', async ($, on) => {
   on('command.run', () => ({ text: 'engine' }) as any)
 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
-  const said = await $.command.run({ command: 'edge-light', args: 'input' } as any)
-  expect(JSON.stringify(said)).toContain('input')
-  expect(await label($)).toBe('Awaiting input')
+  const said = await $.command.run({ command: 'edge-light', args: 'needs' } as any)
+  expect(JSON.stringify(said)).toContain('needs')
+  expect(await label($)).toBe('Needs you')
 
   await $.command.run({ command: 'edge-light', args: 'off' } as any)
   expect(await label($)).toBe(null)
@@ -137,7 +137,7 @@ test('typing clears green, but not amber', async ($, on) => {
 
   await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
   await $.prompt.edit({ text: '', cursor: 0, start: 0, end: 0, inputText: 'h' } as any)
-  expect(await label($)).toBe('Pending approval')
+  expect(await label($)).toBe('Needs you')
 })
 
 test('a busy moment at session start, with no turn, lights nothing', async ($, on) => {
@@ -151,4 +151,19 @@ test('a busy moment at session start, with no turn, lights nothing', async ($, o
   await $.session.state({ status: 'busy' })
   await $.session.state({ status: 'idle' })
   expect(await label($)).toBe(null)
+})
+
+test('the old command words approval and input still work', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('command.register', () => ({ value: { command: 'edge-light' } }) as any)
+  on('session.start', (_, e) => ({ cwd: e.cwd }) as any)
+  on('command.run', () => ({ text: 'engine' }) as any)
+
+  await $.command.run({ command: 'edge-light', args: 'input' } as any)
+  expect(await label($)).toBe('Needs you')
+  await $.command.run({ command: 'edge-light', args: 'approval' } as any)
+  expect(await label($)).toBe('Needs you')
 })

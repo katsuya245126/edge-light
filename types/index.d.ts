@@ -1,4 +1,4 @@
-export type Pill = 'approval' | 'input' | 'completed'
+export type Pill = 'needs' | 'completed'
 
 declare module 'claude-code' {
   interface PluginState {
