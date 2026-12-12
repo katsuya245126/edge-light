@@ -13,6 +13,12 @@
 
 **edge-light** is a Claude Code mod. When a session needs you, a thin light strip breathes on the top edge of its message box. With several sessions open in split view, you can see which one is waiting without reading each pane.
 
+## In split view
+
+Four sessions side by side. Two need you, one is done, and one is still working, which you can tell without reading any of them.
+
+<img src="assets/split-view.svg" alt="Four Claude Code sessions in split view: two amber strips (a permission prompt and a question), one green strip (tests pass), and one session still working with no strip" width="100%">
+
 ## States
 
 | | State | When it shows | When it clears |
@@ -28,7 +34,7 @@ There is one color for every kind of wait on purpose. Claude often asks for perm
 <img src="assets/completed.svg" alt="Completed: a green strip on the message box" width="100%">
 
 > [!NOTE]
-> The images above are illustrations. They use the same colors and the same breathing curve as the mod.
+> The images in this README are illustrations. They use the same colors and the same breathing curve as the mod.
 
 ## Install
 
