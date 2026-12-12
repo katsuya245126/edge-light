@@ -32,9 +32,6 @@ There is one color for every kind of wait on purpose. Claude often asks for perm
 
 ## Install
 
-> [!IMPORTANT]
-> This repository is private. The computer you install on needs a GitHub login that can read it: an SSH key, or `gh auth login` and then `gh auth setup-git`.
-
 **Terminal session**
 
 ```
