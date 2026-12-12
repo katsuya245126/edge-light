@@ -1,0 +1,154 @@
+import { expect, mock, test } from 'claude-code/testing'
+
+const BESIDE = {
+  plugin: 'edge-light',
+  component: 'BesidePrompt',
+  props: { maxColumns: 20, floatRows: 4, floatColumns: 80, isWorking: false, view: {} },
+} as const
+
+const BAND = {
+  plugin: 'edge-light',
+  component: 'AbovePrompt',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false },
+} as const
+
+async function label($: any) {
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  const row = await ui.find({ type: 'Text', text: /Pending approval|Awaiting input|Completed/ })
+  await ui.unmount()
+  return row?.text?.replace(/^● /, '') ?? null
+}
+
+test('shows the right label for each state, and clears', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+  on('turn.start', (_, e: any) => ({ turnId: e.turnId }) as any)
+  on('prompt.submit', (_, e) => ({ text: e.text }) as any)
+
+  expect(await label($)).toBe(null)
+
+  await $.session.state({ status: 'busy' })
+  expect(await label($)).toBe(null)
+
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  expect(await label($)).toBe('Pending approval')
+
+  await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
+  expect(await label($)).toBe('Awaiting input')
+
+  await $.session.state({ status: 'busy' })
+  expect(await label($)).toBe(null)
+
+  await $.turn.start({ turnId: 't1', text: 'hi' } as any)
+  await $.session.state({ status: 'idle' })
+  expect(await label($)).toBe('Completed')
+
+  await $.prompt.submit({ text: 'next' } as any)
+  expect(await label($)).toBe(null)
+})
+
+test('the test command shows and clears the bar', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('command.register', () => ({ value: { command: 'edge-light' } }) as any)
+  on('session.start', (_, e) => ({ cwd: e.cwd }) as any)
+  on('command.run', () => ({ text: 'engine' }) as any)
+
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
+  const said = await $.command.run({ command: 'edge-light', args: 'input' } as any)
+  expect(JSON.stringify(said)).toContain('input')
+  expect(await label($)).toBe('Awaiting input')
+
+  await $.command.run({ command: 'edge-light', args: 'off' } as any)
+  expect(await label($)).toBe(null)
+})
+
+test('the desktop app gets the light strip', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+  on('turn.start', (_, e: any) => ({ turnId: e.turnId }) as any)
+
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' } as any)
+  const strip: any = await ui.find({ type: 'Box' } as any)
+  expect(strip).not.toBe(null)
+  expect(JSON.stringify(strip)).toContain('#f59e0b')
+  await ui.unmount()
+})
+
+test('the strip breathes in every state, and stops when cleared', async ($, on) => {
+  const clock = mock.clock(on)
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+  on('turn.start', (_, e: any) => ({ turnId: e.turnId }) as any)
+
+  const frame = async () => {
+    const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' } as any)
+    const box = JSON.stringify(await ui.find({ type: 'Box' } as any))
+    await ui.unmount()
+    return box
+  }
+
+  await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
+  const first = await frame()
+  await clock.advance(600)
+  const later = await frame()
+  expect(later).not.toBe(first)
+
+  await $.session.state({ status: 'busy' })
+  await $.turn.start({ turnId: 't1', text: 'hi' } as any)
+  await $.session.state({ status: 'idle' })
+  const done = await frame()
+  await clock.advance(600)
+  expect(await frame()).not.toBe(done)
+
+  await $.session.state({ status: 'busy' })
+  const off = await frame()
+  await clock.advance(600)
+  expect(await frame()).toBe(off)
+})
+
+test('typing clears green, but not amber', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+  on('turn.start', (_, e: any) => ({ turnId: e.turnId }) as any)
+  on('prompt.edit', (_, e: any) => ({ text: e.text, cursor: e.cursor }) as any)
+
+  await $.session.state({ status: 'busy' })
+  await $.turn.start({ turnId: 't1', text: 'hi' } as any)
+  await $.session.state({ status: 'idle' })
+  expect(await label($)).toBe('Completed')
+  await $.prompt.edit({ text: '', cursor: 0, start: 0, end: 0, inputText: 'h' } as any)
+  expect(await label($)).toBe(null)
+
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  await $.prompt.edit({ text: '', cursor: 0, start: 0, end: 0, inputText: 'h' } as any)
+  expect(await label($)).toBe('Pending approval')
+})
+
+test('a busy moment at session start, with no turn, lights nothing', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+  on('turn.start', (_, e: any) => ({ turnId: e.turnId }) as any)
+
+  await $.session.state({ status: 'busy' })
+  await $.session.state({ status: 'idle' })
+  expect(await label($)).toBe(null)
+})

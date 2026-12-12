@@ -1,0 +1,5 @@
+{
+  "name": "edge-light",
+  "owner": { "name": "katsuya245126" },
+  "plugins": [{ "name": "edge-light", "source": "./" }]
+}

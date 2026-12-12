@@ -1,0 +1,6 @@
+{
+  "name": "edge-light",
+  "version": "1.6.0",
+  "description": "Edge lighting on the message box: a thin breathing strip when a session needs you (pending approval, awaiting input, completed).",
+  "types": "./types/index.d.ts"
+}
