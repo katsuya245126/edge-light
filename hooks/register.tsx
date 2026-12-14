@@ -7,7 +7,7 @@ import type { Pill } from '../types'
 // in the pane of the session that needs you: amber while it waits on you,
 // green when a turn is done.
 // Nothing while working.
-const VERSION = 'v1.7'
+const VERSION = 'v1.7.1'
 
 const pill = atom({ plugin: 'edge-light', key: 'pill' } as const, null)
 
@@ -217,11 +217,13 @@ export const register: Register = on => {
     const step = (await read($, phase)) % STEPS
     const level = LEVELS[step]
     const { Box } = $.ui.resolve(e)
+    // floatColumns is the whole chat pane; viewport.columns is the column the message box fills.
+    const width = Math.min(e.viewport?.columns ?? e.props.floatColumns, e.props.floatColumns)
 
     // A row of thin segments, brightest in the middle and fading to nothing at
     // both ends: the light strip built from plain Boxes, which this cell draws.
     return (
-      <Box position="absolute" anchor="above" bottom={0} right={0} width={e.props.floatColumns} height={STRIP_ROWS} flexDirection="row">
+      <Box position="absolute" anchor="above" bottom={0} right={0} width={width} height={STRIP_ROWS} flexDirection="row">
         {SEGMENT_PEAKS.map((peak, i) => (
           <Box key={`s${i}`} flexGrow={1} height={STRIP_ROWS} backgroundColor={withAlpha(LOOK[isPill(current) ? current : 'needs'].color, peak * level)} />
         ))}

@@ -84,6 +84,32 @@ test('the desktop app gets the light strip', async ($, on) => {
   await ui.unmount()
 })
 
+test('the strip is as wide as the message box, not the pane', async ($, on) => {
+  mock.clock(on)
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  const width = async (floatColumns: number, columns: number) => {
+    const ui = await $.ui.mount({
+      ...BESIDE,
+      surface: 'desktop',
+      props: { ...BESIDE.props, floatColumns },
+      viewport: { columns, rows: 51 },
+    } as any)
+    const strip: any = await ui.find({ type: 'Box' } as any)
+    await ui.unmount()
+    return Number(JSON.stringify(strip).match(/"width":([\d.]+)/)?.[1])
+  }
+
+  // Sizes measured in the desktop app: a wide pane around a 107-column message box.
+  expect(await width(180, 107)).toBe(107)
+  expect(await width(60, 107)).toBe(60)
+})
+
 test('the strip breathes in every state, and stops when cleared', async ($, on) => {
   const clock = mock.clock(on)
   on('ui.render', ($, e) => {
