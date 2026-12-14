@@ -4,10 +4,10 @@
 
 <br>
 
-![version](https://img.shields.io/badge/version-1.7.1-1f1d19?style=flat-square)
+![version](https://img.shields.io/badge/version-1.8.0-1f1d19?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-2.1.345%2B-d97757?style=flat-square)
 ![surface](https://img.shields.io/badge/surface-desktop%20%7C%20terminal-f59e0b?style=flat-square)
-![tests](https://img.shields.io/badge/tests-8%20passing-10b981?style=flat-square)
+![tests](https://img.shields.io/badge/tests-9%20passing-10b981?style=flat-square)
 
 </div>
 
@@ -24,7 +24,7 @@ Four sessions side by side. Two need you, one is done, and one is still working,
 | | State | When it shows | When it clears |
 |:-:|---|---|---|
 | 🟠 | **Needs you** | The session waits on you: a permission prompt, a question, or a plan to approve. | You answer, or the session starts to work again. |
-| 🟢 | **Completed** | A turn finishes and the session is idle. | You start to type, or you send a message. |
+| 🟢 | **Completed** | A turn finishes and the session is idle. | After 10 seconds, or sooner if you start to type or send a message. |
 
 While Claude works, no strip shows.
 
@@ -69,7 +69,7 @@ Each state has a test command, so you do not have to wait for a real one:
 | `/edge-light off` | Clears the strip |
 | `/edge-light status` | Shows the version and the current state |
 
-A test strip stays on until you clear it or send a message.
+A test amber strip stays on until you clear it or send a message. Green turns itself off after 10 seconds, as in real use.
 
 ## How it works
 

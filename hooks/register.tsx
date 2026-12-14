@@ -7,7 +7,7 @@ import type { Pill } from '../types'
 // in the pane of the session that needs you: amber while it waits on you,
 // green when a turn is done.
 // Nothing while working.
-const VERSION = 'v1.7.1'
+const VERSION = 'v1.8'
 
 const pill = atom({ plugin: 'edge-light', key: 'pill' } as const, null)
 
@@ -26,6 +26,9 @@ const LOOK: Record<Pill, { color: string; label: string }> = {
 const HEIGHT = 6
 const STEP_MS = 100
 const STEPS = 30
+
+// Green turns itself off after 10 s, so a strip that stays on always means amber.
+const COMPLETED_STEPS = 10_000 / STEP_MS
 
 const phase = atom({ plugin: 'edge-light', key: 'phase' } as const, 0)
 
@@ -93,7 +96,13 @@ const isPill = (name: unknown): name is Pill => typeof name === 'string' && name
 // Command words: needs, plus the old approval and input, which mean the same.
 const WORDS: Record<string, Pill> = { needs: 'needs', approval: 'needs', input: 'needs', completed: 'completed' }
 
+// What is lit now, and for how many steps.
+let lit: Pill | null = null
+let litSteps = 0
+
 async function show($: EngineInterface, next_: Pill | null) {
+  lit = next_
+  litSteps = 0
   await update($, pill, () => next_)
 
   const isBreathing = next_ !== null
@@ -101,6 +110,13 @@ async function show($: EngineInterface, next_: Pill | null) {
   if (isBreathing && breathing === null) {
     breathing = $.clock.every(STEP_MS, () => {
       ticks += 1
+      litSteps += 1
+      if (lit === 'completed' && litSteps >= COMPLETED_STEPS) {
+        isHeld = false
+        void show($, null)
+
+        return
+      }
       void update($, phase, p => (p + 1) % STEPS)
     })
   } else if (!isBreathing && breathing !== null) {

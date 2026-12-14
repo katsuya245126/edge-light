@@ -145,6 +145,37 @@ test('the strip breathes in every state, and stops when cleared', async ($, on) 
   expect(await frame()).toBe(off)
 })
 
+test('green turns itself off after 10 seconds, amber stays', async ($, on) => {
+  const clock = mock.clock(on)
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+  on('turn.start', (_, e: any) => ({ turnId: e.turnId }) as any)
+  const finishTurn = async () => {
+    await $.session.state({ status: 'busy' })
+    await $.turn.start({ turnId: 't1', text: 'hi' } as any)
+    await $.session.state({ status: 'idle' })
+  }
+
+  await finishTurn()
+  await clock.advance(9_000)
+  expect(await label($)).toBe('Completed')
+  await clock.advance(2_000)
+  expect(await label($)).toBe(null)
+
+  // The next finished turn lights up for its own full 10 seconds.
+  await finishTurn()
+  await clock.advance(9_000)
+  expect(await label($)).toBe('Completed')
+
+  // Amber right after green is not cut short by green's time.
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  await clock.advance(30_000)
+  expect(await label($)).toBe('Needs you')
+})
+
 test('typing clears green, but not amber', async ($, on) => {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
