@@ -7,7 +7,7 @@ import type { Pill } from '../types'
 // in the pane of the session that needs you: amber while it waits on you,
 // green when a turn is done.
 // Nothing while working.
-const VERSION = 'v1.8'
+const VERSION = 'v1.9'
 
 const pill = atom({ plugin: 'edge-light', key: 'pill' } as const, null)
 
@@ -125,7 +125,28 @@ async function show($: EngineInterface, next_: Pill | null) {
   }
 }
 
+// Tools that show their own confirmation mid-call. Claude Code doesn't report
+// that as waiting (the session stays busy), so the strip lights while they run.
+// shortcut: a hand-kept list, add a tool here when one is found to confirm.
+const CONFIRMING_TOOLS = new Set(['mcp__claude-artifacts__delete_artifact'])
+
+// Confirming tool calls still running.
+let confirming = 0
+
 export const register: Register = on => {
+  on('tool.call', async ($, e, next) => {
+    if (!CONFIRMING_TOOLS.has(e.tool)) return next(e)
+
+    confirming += 1
+    if (!isHeld) await show($, 'needs')
+    try {
+      return await next(e)
+    } finally {
+      confirming -= 1
+      if (!isHeld && confirming === 0) await show($, null)
+    }
+  })
+
   let wasBusy = false
   // Set when Claude actually starts a turn. Without it, the busy moments at a
   // session's start (hooks, setup) would light a false "completed".
@@ -178,7 +199,8 @@ export const register: Register = on => {
       // A permission prompt, a question, a plan to approve: all the same wait.
       await show($, 'needs')
     } else if (e.status === 'busy') {
-      await show($, null)
+      // A tool asking for its own confirmation keeps the session busy: stay amber.
+      await show($, confirming > 0 ? 'needs' : null)
     } else if (wasBusy && didTurn) {
       // busy -> idle after a real turn: it finished and the session is yours.
       didTurn = false

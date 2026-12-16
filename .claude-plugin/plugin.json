@@ -1,6 +1,6 @@
 {
   "name": "edge-light",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Edge lighting on the message box: a thin breathing strip when a session needs you (amber) or has finished (green).",
   "types": "./types/index.d.ts"
 }

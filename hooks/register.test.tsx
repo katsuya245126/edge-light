@@ -224,3 +224,25 @@ test('the old command words approval and input still work', async ($, on) => {
   await $.command.run({ command: 'edge-light', args: 'approval' } as any)
   expect(await label($)).toBe('Needs you')
 })
+
+test('a tool that confirms on its own lights amber until it returns', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('session.state', (_, e) => ({ status: e.status }))
+  let seen: string | null = 'unset'
+  on('tool.call', async () => {
+    await $.session.state({ status: 'busy' })
+    seen = await label($)
+    return { result: {} } as any
+  })
+
+  await $.tool.call({ tool: 'mcp__claude-artifacts__delete_artifact', slug: 'x', artifact_title: 'x' } as any)
+  expect(seen).toBe('Needs you')
+  expect(await label($)).toBe(null)
+
+  seen = 'unset'
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
+  expect(seen).toBe(null)
+})

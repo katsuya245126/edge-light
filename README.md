@@ -4,7 +4,7 @@
 
 <br>
 
-![version](https://img.shields.io/badge/version-1.8.0-1f1d19?style=flat-square)
+![version](https://img.shields.io/badge/version-1.9.0-1f1d19?style=flat-square)
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-2.1.345%2B-d97757?style=flat-square)
 ![surface](https://img.shields.io/badge/surface-desktop%20%7C%20terminal-f59e0b?style=flat-square)
 ![tests](https://img.shields.io/badge/tests-9%20passing-10b981?style=flat-square)
